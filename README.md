@@ -2,41 +2,24 @@
 
 **English** · [Русский](README.ru.md)
 
-If CarPlay navigation makes your infotainment system freeze and restart, or your iPhone shows an altitude ten times too high, these fixes may help. For SEAT and CUPRA cars with LG MOI3. All you need is a computer and a USB drive.
+Two fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 
-## Do I need these fixes?
+- **The map freezes, audio stops and the system reboots.** This can happen when a route ends or disappears. The fix prevents the navigation service from crashing when it looks for that route.
+- **Your iPhone shows the wrong altitude in CarPlay.** If the car shows 85 m but your navigation app shows 850 m, this fix corrects the altitude the car sends to your phone.
 
-**The map freezes, the sound cuts out and the whole screen restarts.** This can happen shortly after you start the car with CarPlay navigation active. When a route ends or disappears, the car can try to display a route that no longer exists. That can crash the navigation service and reboot the entire infotainment system. The first fix handles the empty route safely.
+## Choose one download
 
-**Your iPhone shows an altitude ten times too high in CarPlay.** For example, the car shows 85 m and your phone shows 87 m on its own, but the same app jumps to 850 m when connected to CarPlay. The second fix corrects the units the car sends to the iPhone.
-
-If the screen stays on but Bluetooth or Full Link disappears after a restart, that is a separate problem. These fixes do not address it.
-
-## Check your car before downloading
-
-Park the car and **press and hold MENU** on the infotainment system. Check the software information in the service menu. You can do this without inserting a USB drive.
-
-The reference car is a **2023 CUPRA Leon** with an **LG MOI3** unit, software **1989** and HMI **H42.325.153**. Each fix has been tested separately on that car. **The combined USB installer is a beta and has not yet been tested in a car.**
-
-The car model alone does not establish compatibility. If you cannot confirm that you have the same type of unit and a compatible update menu, stop here. The installer skips unfamiliar files, but it cannot check the update menu before the car starts the USB package.
-
-## Download one ZIP
-
-| What you want to do | Download |
+| ZIP | Use it to… |
 |---|---|
-| Fix both problems in one visit to the car | **[Install fixes](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Install.zip)** |
-| Remove these fixes and put the original files back | **[Restore originals](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)** |
-| See which fixes apply without changing either program | [Check compatibility](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Check.zip) |
+| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Install.zip)** | Apply both fixes where supported. |
+| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Check.zip) | See which fixes your unit supports without changing either program. |
+| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip) | Remove the fixes and restore the original programs. |
 
-Use the links above. GitHub’s **Code → Download ZIP** and **Source code** downloads contain developer files. The three packages above are ready for the car. Each one already has the correct action selected.
+**Compatibility:** Hold **MENU** to check your system information. Both fixes were tested separately on a 2023 CUPRA Leon with LG MOI3, software **1989** and HMI **H42.325.153**. The combined installer is a beta and has not yet been tested in a car. If you cannot confirm that your unit supports this USB update, stop here.
 
-> **Before you start:** All three packages use the car’s update process, which can reset the voice control language settings, even during a compatibility check. A power interruption during installation or restore can leave the infotainment system unable to start.
+## Prepare the USB drive
 
-## 1. Prepare the USB drive
-
-1. Use an empty USB drive formatted as **FAT32**. Formatting erases the drive, so save anything you need first.
-2. Extract the ZIP on your computer. Open the extracted folder until you see the four items below.
-3. Copy **all four items directly onto the drive**. When you open the USB drive, you should see them immediately.
+Extract one ZIP on your computer. Copy the three folders and one file directly to an empty **FAT32** drive. When you open the drive, you should see:
 
 ```text
 USB
@@ -46,53 +29,47 @@ USB
 └── fix_hw_partnumber.sh
 ```
 
-Do not copy the ZIP itself or the folder containing those four items. Do not mix packages on one drive. No files need editing. Eject the drive safely.
+Eject the drive safely. No files need editing.
 
-## 2. Run it in the car
+## Run the update
 
-1. Keep the car parked, the ignition on and the power supply to the infotainment system stable until the update and restart are complete.
-2. Plug the drive into the car’s USB **data** port. Use the port you would use for wired CarPlay.
-3. Press and hold **MENU**. Select **Software update/versions** and confirm the restart into the red update menu.
-4. Select the USB update if prompted. Confirm the update and follow the **Resume** prompts. If the car rejects the package, stop.
-5. Leave the USB drive connected and keep the power on until the update and restart have finished. Then take the drive back to your computer.
+> Keep the car parked with the ignition on and power stable. Losing power during a write can prevent the system from starting. Any of the three packages may reset the voice control language.
 
-## 3. Check what happened
+1. Plug the drive into the USB port used for wired CarPlay.
+2. Hold **MENU**, select **Software update/versions** and confirm the restart into the red update menu.
+3. Choose USB if prompted. Confirm the update and select **Resume** when prompted. Stop if the unit rejects the package.
+4. Wait for the update and restart to finish before removing the drive.
 
-Open **`MOI3-FIXES/result.txt`** on the USB drive. The car’s update screen alone cannot tell you whether both fixes worked.
+## Check the result
 
-A successful installation looks like this, with the long file identifiers shortened here.
+On your computer, open **`MOI3-FIXES/result.txt`** on the drive. Check both lines separately. `simplenav` is the reboot fix and `carplay` is the altitude fix.
 
-```text
-action=install
-simplenav: INSTALLED 8804a66f...
-carplay: INSTALLED 9ea68324...
-```
-
-**`simplenav` is the freeze and reboot fix. `carplay` is the altitude fix.** Read both lines. One can succeed while the other is skipped.
-
-| What the line says | What it means |
+| Result | Meaning |
 |---|---|
 | `INSTALLED` or `UNCHANGED fixed` | The fix is in place. |
 | `RESTORED` or `UNCHANGED factory` | The original program is in place. |
-| `READ factory` / `READ fixed` | The check recognizes the original / already fixed program. |
-| `SKIPPED` | The program is missing or unrecognized. It was left untouched. |
-| `INSTALLED … WARNING counter` | The freeze fix is installed, but the counter may not record how often it helps. |
-| `FAILED`, `NOT FINISHED` or no new result | Keep the drive and check the highest-numbered `log-N.txt` in the same folder. Do not assume the update worked. |
-| `DANGER` or `NOT RUN unsafe state` | Stop. If still in the update menu, do not press **Resume**. Keep the log and get help before attempting another update. |
+| `READ factory` / `READ fixed` | The fix is available / already installed. |
+| `SKIPPED` | The file was missing or unrecognized. Nothing changed for that file. |
 
-Keep a private copy of the entire `MOI3-FIXES` folder, including the original files ending in `.factory`. Do not upload those backups.
+Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any factory backups.
 
-## How to undo the fixes
+<details>
+<summary>Warnings, errors or missing results</summary>
 
-1. Save your results and backups first. Use an empty FAT32 drive or clear the previous package from the drive after saving it.
-2. Download **[Restore originals](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)**. Repeat steps 1–3 above with that ZIP.
-3. In `result.txt`, look for `action=restore` and **`RESTORED`** or **`UNCHANGED factory`** on each line.
+- **DANGER / NOT RUN unsafe state** — Stop. If the update menu is still open, do not press **Resume**. Keep the log and get help before continuing.
+- **FAILED / NOT FINISHED / no new result** — Check the highest-numbered `log-N.txt` in the same folder. The car’s update screen alone cannot confirm success.
+- **INSTALLED … WARNING counter** — The reboot fix is installed, but its counter may not record every occurrence.
 
-Restore works even if you lost the original USB drive. It recognizes the same fixes installed separately. It leaves other software and the navigation counter in place. It cannot repair an unknown or partly written file.
+</details>
+
+## Undo the fixes
+
+Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)** and repeat the USB steps above with an empty drive. Both lines in `result.txt` should say `RESTORED` or `UNCHANGED factory`. You do not need the original drive.
 
 ---
 
-## Technical details
+<details>
+<summary>Technical details</summary>
 
 The [installer](src/installer.py) checks the full SHA-256 of each executable independently. Firmware and HMI version strings do not select a patch. The factory update menu must still accept the USB carrier.
 
@@ -128,3 +105,5 @@ python3 -B -m unittest discover -s tests -v
 ```
 
 Tests use synthetic images by default. Set `MOI3_STOCK` to a local `smartlink` directory containing `simplenav/simplenav` and `carplay/carplay` to test real files. Set `MOI3_ZIP` for the USB build test. Tests simulate system services, trial launches, SMACK and remounts.
+
+</details>
