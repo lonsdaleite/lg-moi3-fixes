@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-Two fixes for the LG MOI3 infotainment system in SEAT and CUPRA cars. You need a computer and a USB drive. **No HMI+, coding tool or programming experience required.**
+If CarPlay navigation makes your infotainment system freeze and restart, or your iPhone shows an altitude ten times too high, these fixes may help. For SEAT and CUPRA cars with LG MOI3. All you need is a computer and a USB drive.
 
 ## Do I need these fixes?
 
@@ -88,7 +88,7 @@ Keep a private copy of the entire `MOI3-FIXES` folder, including the original fi
 2. Download **[Restore originals](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)**. Repeat steps 1–3 above with that ZIP.
 3. In `result.txt`, look for `action=restore` and **`RESTORED`** or **`UNCHANGED factory`** on each line.
 
-Restore works even if you lost the original USB drive. It recognizes the same fixes installed separately. It leaves HMI+, other software and the navigation counter in place. It cannot repair an unknown or partly written file.
+Restore works even if you lost the original USB drive. It recognizes the same fixes installed separately. It leaves other software and the navigation counter in place. It cannot repair an unknown or partly written file.
 
 ---
 
