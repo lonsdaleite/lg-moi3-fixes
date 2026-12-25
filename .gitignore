@@ -1,0 +1,17 @@
+/build/
+/dist/
+__pycache__/
+*.py[cod]
+.DS_Store
+._*
+*.zip
+*.tar*
+*.factory
+*.stock
+*.fixed
+*.log
+*.key
+*.pem
+authorized_keys
+result.txt
+log-*.txt
