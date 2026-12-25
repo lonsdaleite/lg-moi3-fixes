@@ -11,9 +11,9 @@
 
 | ZIP | Что делает |
 |---|---|
-| **[Установка](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Install.zip)** | Устанавливает оба исправления, если они подходят. |
-| [Проверка](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Check.zip) | Показывает, какие исправления подходят, не меняя обе программы. |
-| [Откат](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip) | Убирает исправления и возвращает заводские программы. |
+| **[Установка](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Install.zip)** | Устанавливает оба исправления, если они подходят. |
+| [Проверка](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Check.zip) | Показывает, какие исправления подходят, не меняя обе программы. |
+| [Откат](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Restore.zip) | Убирает исправления и возвращает заводские программы. |
 
 **Совместимость.** Зажми **MENU**, чтобы посмотреть сведения о системе. Оба исправления проверены на CUPRA Leon 2023 с блоком LG MOI3, версией ПО **1989** и HMI **H42.325.153**. Если не уверен, что блок поддерживает такое обновление с USB, остановись на этом шаге.
 
@@ -64,7 +64,7 @@ USB
 
 ## Как откатить исправления
 
-Скачай **[Откат](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)** и повтори шаги выше с пустой флешкой. В обеих строках `result.txt` должно быть `RESTORED` или `UNCHANGED factory`. Исходная флешка для отката не нужна.
+Скачай **[Откат](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Restore.zip)** и повтори шаги выше с пустой флешкой. В обеих строках `result.txt` должно быть `RESTORED` или `UNCHANGED factory`. Исходная флешка для отката не нужна.
 
 ---
 

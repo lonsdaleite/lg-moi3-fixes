@@ -11,9 +11,9 @@ Two fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 
 | ZIP | Use it to… |
 |---|---|
-| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Install.zip)** | Apply both fixes where supported. |
-| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Check.zip) | See which fixes your unit supports without changing either program. |
-| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip) | Remove the fixes and restore the original programs. |
+| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Install.zip)** | Apply both fixes where supported. |
+| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Check.zip) | See which fixes your unit supports without changing either program. |
+| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Restore.zip) | Remove the fixes and restore the original programs. |
 
 **Compatibility:** Hold **MENU** to check your system information. Both fixes were tested on a 2023 CUPRA Leon with LG MOI3, software **1989** and HMI **H42.325.153**. If you cannot confirm that your unit supports this USB update, stop here.
 
@@ -64,7 +64,7 @@ Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any
 
 ## Undo the fixes
 
-Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip)** and repeat the USB steps above with an empty drive. Both lines in `result.txt` should say `RESTORED` or `UNCHANGED factory`. You do not need the original drive.
+Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Restore.zip)** and repeat the USB steps above with an empty drive. Both lines in `result.txt` should say `RESTORED` or `UNCHANGED factory`. You do not need the original drive.
 
 ---
 
