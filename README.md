@@ -50,7 +50,7 @@ Do not copy the ZIP itself or the folder containing those four items. Do not mix
 
 ## 2. Run it in the car
 
-1. Stay parked with the engine off. Keep the infotainment system powered throughout the update.
+1. Keep the car parked, the ignition on and the power supply to the infotainment system stable until the update and restart are complete.
 2. Plug the drive into the car’s USB **data** port. Use the port you would use for wired CarPlay.
 3. Press and hold **MENU**. Select **Software update/versions** and confirm the restart into the red update menu.
 4. Select the USB update if prompted. Confirm the update and follow the **Resume** prompts. If the car rejects the package, stop.
