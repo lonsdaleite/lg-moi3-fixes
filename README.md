@@ -15,7 +15,7 @@ Two fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 | [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Check.zip) | See which fixes your unit supports without changing either program. |
 | [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v0.1.0-beta.1/LG-MOI3-Restore.zip) | Remove the fixes and restore the original programs. |
 
-**Compatibility:** Hold **MENU** to check your system information. Both fixes were tested separately on a 2023 CUPRA Leon with LG MOI3, software **1989** and HMI **H42.325.153**. The combined installer is a beta and has not yet been tested in a car. If you cannot confirm that your unit supports this USB update, stop here.
+**Compatibility:** Hold **MENU** to check your system information. Both fixes were tested on a 2023 CUPRA Leon with LG MOI3, software **1989** and HMI **H42.325.153**. If you cannot confirm that your unit supports this USB update, stop here.
 
 ## Prepare the USB drive
 
