@@ -7,25 +7,21 @@ Two fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 - **The map freezes, audio stops and the system reboots.** This can happen when a route ends or disappears. The fix prevents the navigation service from crashing when it looks for that route.
 - **Your iPhone shows the wrong altitude in CarPlay.** If the car shows 85 m but your navigation app shows 850 m, this fix corrects the altitude the car sends to your phone.
 
+## Supported firmware
+
+Hold **MENU** to open the service menu and check the **Software** number.
+
+Both fixes support **MU1989**. Version **1.1.0** adds support for **MU1940**, **MU1969**, and **MU1988**.
+
 ## Choose one download
 
 | ZIP | Use it to… |
 |---|---|
-| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Fixes-Install.zip)** | Apply both fixes where supported. |
-| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing either program. |
-| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original programs. |
+| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Install.zip)** | Apply both fixes where supported. |
+| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing either program. |
+| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original programs. |
 
-## Check compatibility
-
-Hold **MENU** to open the service menu. Compare your system information with the 2023 CUPRA Leon used to test both fixes.
-
-| Setting | Tested configuration |
-|---|---|
-| Head unit | LG MOI3 · `MQB37_SE_HIGH_EU` |
-| Software | **1989** |
-| HMI | `H42.325.153_OIWLargeSEAT_EU` |
-
-If the details differ or you cannot identify the unit, confirm it supports this USB package before continuing. **Check** also uses the update menu. It checks each program separately and skips files it does not recognize.
+The installer checks each program separately. If it skips an unrecognized file, it can still apply the other fix.
 
 ## Prepare the USB drive
 
@@ -91,7 +87,7 @@ Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any
 
 ## Undo the fixes
 
-Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.0.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
+Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
 
 Look for `RESTORED` or `UNCHANGED factory` in `result.txt` for each fix you installed. For example, if installation skipped the altitude fix, `simplenav: RESTORED` and `carplay: SKIPPED` are expected. If Restore skips a previously installed fix, its removal is unconfirmed.
 
@@ -105,6 +101,8 @@ Restore requires access to the update menu and only works on recognized files. I
 <summary>Technical details</summary>
 
 The [installer](src/installer.py) checks the full SHA-256 of each executable independently. Firmware and HMI version strings do not select a patch. The factory update menu must still accept the USB carrier.
+
+The test vehicle used the `MQB37_SE_HIGH_EU` head unit with HMI `H42.325.153_OIWLargeSEAT_EU`.
 
 - [simplenav](src/simplenav.py) guards an empty route list and records prevented crashes in `/data/simplenav-fix.count`.
 - [carplay](src/carplay.py) changes the altitude divisor from 100 to 1,000 in both the GNSS and dead reckoning paths that generate NMEA GGA sentences.
@@ -134,5 +132,35 @@ python3 -B -m unittest discover -s tests -v
 ```
 
 Tests use synthetic images by default. Set `MOI3_STOCK` to a local `smartlink` directory containing `simplenav/simplenav` and `carplay/carplay` to test real files. Set `MOI3_ZIP` for the USB build test. Tests simulate system services, trial launches, SMACK and remounts.
+
+### SHA-256 before and after patching
+
+Restore returns each file to the factory hash in its own pair.
+
+#### `/lge/app_rw/smartlink/simplenav/simplenav`
+
+| Firmware | State | SHA-256 |
+|---|---|---|
+| MU1940 | Before | `925fe647edd907f6efda22a3920f46857e2cdfc114386ec9afc76b6074742db6` |
+| MU1940 | After | `1965ee420c69ea0d251950b274de76183c38faf170af6f01af170ff229d065c7` |
+| MU1969 | Before | `85d6aa341e11cca449d7d2582d228f8a25ce476627117d7b0ea388533b85150e` |
+| MU1969 | After | `427210556313f30b61a27b63e39990fa94131cfe173879822278371a88231615` |
+| MU1988 | Before | `f75f8f1926d88e5945e25556a3af661367e31bbb07d6c2611b8ccb773b5cb1cd` |
+| MU1988 | After | `834fba2efd5e8e93e68414447518d1291ec4cc848fb404453f4b230ab5414425` |
+| MU1989 | Before | `b30a3180126b618a23ee2069d681b5f1b957ca1d95824ef7ec63d39c7f89795a` |
+| MU1989 | After | `8804a66fb365e6a8fbc8672cc3b99905f6d5edfb6260d3f98b2085746d385ff8` |
+
+#### `/lge/app_rw/smartlink/carplay/carplay`
+
+| Firmware | State | SHA-256 |
+|---|---|---|
+| MU1940 | Before | `796a7f7e4461010c2ff347838686af11c78132d24707d92515d321e1c9e5e37c` |
+| MU1940 | After | `ab4dd4190f548005b2382ca47eab6a9d9bd345b0fcf31b86bed96c1adc70db8d` |
+| MU1969 | Before | `a72282b3c7bd9330b9496871aacb51667ecb1d4a2cf086fc46fb838cefdb4b72` |
+| MU1969 | After | `82f6b0b8ca45ae8a0ddc8ee7c9301775cec28e347075cea11c926e8638824839` |
+| MU1988 | Before | `415911e408de71d388e7fac65d7cb409cff991de574c2bbf8d9be89aaa2e4181` |
+| MU1988 | After | `46ebdf23d913c43fce91ae8599963b1c3eb709be391a4c47d857862b20252bf3` |
+| MU1989 | Before | `ee8113e636e4465aabb482606ae2470d6746de6e73c1ca3e65d065a8e3cdfc0d` |
+| MU1989 | After | `9ea68324bebb7fd4e98b95e9a94fb6aa07b1539c0cabcee0ca7ab48c41cff7ab` |
 
 </details>

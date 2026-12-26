@@ -2,6 +2,7 @@
 import itertools
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,70 @@ import installer as app
 import build
 
 NAMES = ('simplenav', 'carplay')
+
+
+def fixture(index, changes):
+    # Distinguish releases even when the actual changes are identical.
+    original = bytearray(max(off + len(a) for off, a, b in changes))
+    original[0] = index
+    patched = original.copy()
+    for off, a, b in changes:
+        original[off:off+len(a)], patched[off:off+len(b)] = a, b
+    return bytes(original), bytes(patched)
+
+
+class Variants(unittest.TestCase):
+    def test_hash_pairs(self):
+        for name, spec in app.PATCHES:
+            for variant in spec.VARIANTS:
+                stock, fixed, changes = variant
+                self.assertNotEqual(stock, fixed)
+                for digest in (stock, fixed):
+                    self.assertRegex(digest, r'^[0-9a-f]{64}$')
+                    self.assertIs(app.select_variant(spec, digest), variant)
+                self.assertTrue(changes)
+                for off, a, b in changes:
+                    self.assertEqual(len(a), len(b))
+                    self.assertNotEqual(a, b)
+            self.assertIsNone(app.select_variant(spec, '0' * 64))
+
+    def test_altitude_divisors(self):
+        for _, _, edits in app.carplay.VARIANTS:
+            self.assertEqual(len(edits), 2)
+            self.assertNotEqual(edits[0][0], edits[1][0])
+            for offset, old, new in edits:
+                self.assertEqual(offset % 8, 5)
+                field = bytearray(struct.pack('<d', 100.0))
+                self.assertEqual(field[5:7], old)
+                field[5:7] = new
+                self.assertEqual(struct.unpack('<d', field)[0], 1000.0)
+
+    def test_guard_destinations(self):
+        def signed(value, bits):
+            sign = 1 << (bits - 1)
+            return (value ^ sign) - sign
+
+        original = None
+        if 'MOI3_STOCK' in os.environ:
+            original = (Path(os.environ['MOI3_STOCK']) / 'simplenav/simplenav').read_bytes()
+        for factory_hash, _, edits in app.simplenav.VARIANTS:
+            (start, padding, counter), (site, _, guard) = edits
+            self.assertEqual(padding, bytes(len(counter)))
+            self.assertEqual(start % 4, 0)
+            self.assertLessEqual(start % 4096 + len(counter), 4096)
+            count, branch = struct.unpack('<II', guard)
+            self.assertEqual(count, 0xF94196A0)  # ldr x0, [x21, #0x328]
+            self.assertEqual(branch & 0xFF00001F, 0xB4000000)  # cbz x0
+            self.assertEqual(site + 4 + 4 * signed((branch >> 5) & 0x7FFFF, 19), start)
+            last = counter.index(app.simplenav.PATH) - 4
+            resume, = struct.unpack_from('<I', counter, last)
+            self.assertEqual(resume >> 26, 5)  # b
+            cleanup = start + last + 4 * signed(resume & 0x3FFFFFF, 26)
+            self.assertIn(cleanup - site, (28, 32))
+            if original is not None and app.sha(original) == factory_hash:
+                # The first two instructions on the normal lock-release path.
+                self.assertEqual(original[cleanup:cleanup+8], bytes.fromhex('e00318aa73420091'))
+                self.assertEqual(original[site+8:site+16], bytes.fromhex('a08e41f9002040f9'))
 
 
 class Installer(unittest.TestCase):
@@ -31,24 +96,23 @@ class Installer(unittest.TestCase):
         self.usb.mkdir()
         self.paths = {}
         self.images = {}
+        self.catalog = {name: spec.VARIANTS for name, spec in app.PATCHES}
         for name, spec in app.PATCHES:
             self.paths[name] = self.base / 'smartlink' / name / name
             self.paths[name].parent.mkdir(parents=True)
             if 'MOI3_STOCK' in os.environ:
                 data = (Path(os.environ['MOI3_STOCK']) / name / name).read_bytes()
-                self.assertEqual(app.sha(data), spec.STOCK)
-                fixed, _ = app.transform(data, spec, True)
+                variant = app.select_variant(spec, app.sha(data))
+                self.assertIsNotNone(variant, name + ': unrecognized test binary')
+                self.assertEqual(app.sha(data), variant[0])
             else:
-                # Small fixtures retain the real patch offsets and original bytes.
-                old = bytearray(max(off + len(a) for off, a, b in spec.changes()))
-                new = old.copy()
-                for off, a, b in spec.changes():
-                    old[off:off+len(a)], new[off:off+len(b)] = a, b
-                data, fixed = bytes(old), bytes(new)
-                self.stub(spec, 'STOCK', app.sha(data))
-                self.stub(spec, 'FIXED', app.sha(fixed))
+                edits = spec.VARIANTS[0][2]
+                data, expected = fixture(0, edits)
+                variant = (app.sha(data), app.sha(expected), edits)
+                self.stub(spec, 'VARIANTS', (variant,))
+            fixed, _ = app.transform(data, variant, True)
             self.images[name] = {'factory': data, 'fixed': fixed, 'unknown': b'foreign/' + name.encode()}
-            self.assertEqual(app.transform(fixed, spec, False)[0], data)
+            self.assertEqual(app.transform(fixed, variant, False)[0], data)
         self.mode = 'ro'
         self.mounts = []
         self.busy = set()
@@ -100,6 +164,50 @@ class Installer(unittest.TestCase):
         (self.usb / 'action.txt').write_text(line + '\n')
         return app.main(str(self.usb))
 
+    def test_mixed_releases_and_backup_names(self):
+        images = {}
+        for name, spec in app.PATCHES:
+            variants = []
+            images[name] = []
+            for index, (_, _, changes) in enumerate(self.catalog[name]):
+                stock, fixed = fixture(index, changes)
+                images[name].append((stock, fixed))
+                variants.append((app.sha(stock), app.sha(fixed), changes))
+            self.stub(spec, 'VARIANTS', variants)
+        for pair in itertools.product(*[images[n] for n in NAMES]):
+            self.put('factory', 'factory')
+            for name, (stock, _) in zip(NAMES, pair):
+                self.paths[name].write_bytes(stock)
+            for action, idx in [('install', 1), ('restore', 0)]:
+                report, rc = self.act(action)
+                self.assertEqual(rc, 0, report)
+                for name, expected in zip(NAMES, pair):
+                    self.assertEqual(self.paths[name].read_bytes(), expected[idx])
+        self.assertEqual(len(list(self.usb.glob('*.factory'))), sum(map(len, images.values())))
+
+    def test_repeated_install_and_restore(self):
+        self.put('factory', 'factory')
+        for action, status in [('install', 'INSTALLED'), ('install', 'UNCHANGED fixed'),
+                               ('restore', 'RESTORED'), ('restore', 'UNCHANGED factory')]:
+            report, rc = self.act(action)
+            self.assertEqual(rc, 0, report)
+            for name in NAMES:
+                self.assertIn(name + ': ' + status, report)
+                key = 'fixed' if action == 'install' else 'factory'
+                self.assertEqual(self.paths[name].read_bytes(), self.images[name][key])
+                original = self.images[name]['factory']
+                backup = self.usb / (name + '-' + app.sha(original) + '.factory')
+                self.assertEqual(backup.read_bytes(), original)
+        self.assertEqual(self.mounts, ['rw', 'ro'] * 4)
+
+    def test_ambiguous_file_is_never_written(self):
+        self.put('factory', 'factory')
+        self.stub(app.carplay, 'VARIANTS', app.carplay.VARIANTS * 2)
+        report, rc = self.act('install carplay')
+        self.assertIn('Ambiguous file hash', report)
+        self.assertEqual(rc, 1)
+        self.assertFalse(self.mounts)
+
     def test_matrix(self):
         for action, left, right in itertools.product(('install', 'restore', 'read'),
                 *[('factory', 'fixed', 'unknown', None)] * 2):
@@ -129,7 +237,7 @@ class Installer(unittest.TestCase):
             self.put('fixed', 'fixed')
             for name, spec in app.PATCHES:
                 data = bytearray(self.paths[name].read_bytes())
-                off, old, new = spec.changes()[0]
+                off, old, new = app.select_variant(spec, app.sha(data))[2][0]
                 data[off:off+len(old)] = old
                 self.paths[name].write_bytes(data)
             before = [p.read_bytes() for p in self.paths.values()]
@@ -148,6 +256,25 @@ class Installer(unittest.TestCase):
         self.assertEqual(self.paths['carplay'].read_bytes(), self.images['carplay']['factory'])
         self.assertFalse(list(self.usb.glob('*.factory')))
 
+    def test_reapply_carplay_after_library_update(self):
+        self.put('fixed', 'fixed')
+        exe = self.paths['carplay']
+        library = self.base / 'lib64' / 'libAirPlay.so'
+        library.parent.mkdir()
+        library.write_bytes(b'original library')
+        report, rc = self.act('restore carplay')
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(exe.read_bytes(), self.images['carplay']['factory'])
+
+        # The altitude patch targets the executable only. Library versions are independent.
+        library.write_bytes(b'updated library')
+        for action, state in [('install', 'fixed'), ('restore', 'factory')]:
+            report, rc = self.act(action + ' carplay')
+            self.assertEqual(rc, 0, report)
+            self.assertEqual(exe.read_bytes(), self.images['carplay'][state])
+            self.assertEqual(library.read_bytes(), b'updated library')
+            self.assertEqual(self.paths['simplenav'].read_bytes(), self.images['simplenav']['fixed'])
+
     def test_invalid_action(self):
         self.put('factory', 'factory')
         for action in ('', 'restore-full', 'install missing', 'install all carplay', 'restore;'):
@@ -165,7 +292,7 @@ class Installer(unittest.TestCase):
 
     def test_bad_backup_second(self):
         self.put('factory', 'factory')
-        path = self.usb / ('carplay-' + app.carplay.STOCK + '.factory')
+        path = self.usb / ('carplay-' + app.sha(self.images['carplay']['factory']) + '.factory')
         path.write_bytes(b'bad')
         report, rc = self.act('install')
         self.assertEqual(rc, 1)

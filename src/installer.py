@@ -19,7 +19,7 @@ DEVICE = '/dev/mmcblk0p19'
 COUNTER = '/data/simplenav-fix.count'
 USER = 'sint_sec_simplenav'
 SOCKET = '/tmp/Simple_Socket'
-# Each entry represents a tested pair. Never infer compatibility from a release string.
+# Each executable has its own set of verified factory/fixed pairs.
 PATCHES = (('simplenav', simplenav), ('carplay', carplay))
 
 
@@ -210,10 +210,19 @@ def prepare_counter():
     require(os.waitpid(pid, 0)[1] == 0, 'Counter is not writable by simplenav')
 
 
-def transform(data, patch, installing):
-    source, wanted = (patch.STOCK, patch.FIXED) if installing else (patch.FIXED, patch.STOCK)
+def select_variant(patch, current):
+    matches = [v for v in patch.VARIANTS if current in v[:2]]
+    if not matches:
+        return None
+    stock, fixed, _ = matches[0]
+    require(len(matches) == 1 and stock != fixed, 'Ambiguous file hash')
+    return matches[0]
+
+
+def transform(data, variant, installing):
+    stock, fixed, changes = variant
+    source, wanted = (stock, fixed) if installing else (fixed, stock)
     require(sha(data) == source, 'Source hash mismatch')
-    changes = patch.changes()
     if not installing:
         changes = [(off, new, old) for off, old, new in reversed(changes)]
     for off, old, new in changes:
@@ -276,9 +285,11 @@ def process(folder, name, patch, action):
             'Expected a regular file, no symlinks')
     current = digest(path)
     log('%s SHA-256 %s' % (name, current))
-    if current not in (patch.STOCK, patch.FIXED):
+    variant = select_variant(patch, current)
+    if variant is None:
         return 'SKIPPED unknown SHA-256 ' + current
-    state = 'factory' if current == patch.STOCK else 'fixed'
+    stock, fixed, _ = variant
+    state = 'factory' if current == stock else 'fixed'
     if action == 'read':
         info = 'READ ' + state + ' ' + current
         if name == 'simplenav' and os.path.lexists(COUNTER):
@@ -287,20 +298,20 @@ def process(folder, name, patch, action):
                 info += ' counter_records=%d' % (counter.st_size // 8)
         return info
     installing = action == 'install'
-    wanted = patch.FIXED if installing else patch.STOCK
+    wanted = fixed if installing else stock
     if current == wanted:
         return 'UNCHANGED ' + state + ' ' + current
     require(mount_state(path) == 'ro', 'Expected read-only mount')
     check_idle(name, path)
     before = metadata(name, path)
     original = read(path)
-    output, changes = transform(original, patch, installing)
+    output, changes = transform(original, variant, installing)
     if installing:
-        backup = os.path.join(folder, name + '-' + patch.STOCK + '.factory')
+        backup = os.path.join(folder, name + '-' + stock + '.factory')
         if not os.path.lexists(backup):
             save(backup, original, exclusive=True)
             command(['sync'], 30)
-        require(stat.S_ISREG(os.lstat(backup).st_mode) and digest(backup) == patch.STOCK,
+        require(stat.S_ISREG(os.lstat(backup).st_mode) and digest(backup) == stock,
                 'Invalid factory backup')
         if name == 'simplenav':
             trial(original)
