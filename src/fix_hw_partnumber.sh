@@ -30,6 +30,8 @@ verify() {
 verify installer.py @INSTALLER@
 verify simplenav.py @SIMPLENAV@
 verify carplay.py @CARPLAY@
+verify reconnect.py @RECONNECT@
+verify mute_guard.py @MUTE_GUARD@
 n=1
 while [ -e "$DIR/log-$n.txt" ]; do n=$((n+1)); done
 log=$DIR/log-$n.txt

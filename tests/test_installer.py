@@ -94,6 +94,8 @@ class Installer(unittest.TestCase):
         self.base = Path(tmp.name).resolve()
         self.usb = self.base / 'MOI3-FIXES'
         self.usb.mkdir()
+        (self.usb / 'mute_guard.py').write_bytes(b'guard')
+        self.stub(app.reconnect, 'HOOK', str(self.base / 'vw/hmiroot.sh'))
         self.paths = {}
         self.images = {}
         self.catalog = {name: spec.VARIANTS for name, spec in app.PATCHES}
@@ -384,10 +386,10 @@ class Bundle(unittest.TestCase):
                     build.build(archive, dest, action)
                 files = {f.relative_to(dest).as_posix(): app.digest(str(f)) for f in dest.rglob('*') if f.is_file()}
                 self.assertEqual(files, {l[66:]:l[:64] for l in manifest.read_text().splitlines()})
-                self.assertEqual(len(files), 12)
+                self.assertEqual(len(files), 14)
                 entry = (dest / 'fix_hw_partnumber.sh').read_text()
                 subprocess.run(['sh', '-n', dest / 'fix_hw_partnumber.sh'], check=True)
-                for module in ('simplenav', 'carplay', 'installer'):
+                for module in build.MODULES:
                     self.assertIn(files['MOI3-FIXES/' + module + '.py'], entry)
                 self.assertEqual((dest / 'MOI3-FIXES/action.txt').read_text().strip(), action)
             with ZipFile(root/'bad.zip', 'w') as z:

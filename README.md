@@ -2,26 +2,27 @@
 
 **English** · [Русский](README.ru.md)
 
-Two fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
+Three fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 
 - **The map freezes, audio stops and the system reboots.** This can happen when a route ends or disappears. The fix prevents the navigation service from crashing when it looks for that route.
 - **Your iPhone shows the wrong altitude in CarPlay.** If the car shows 85 m but your navigation app shows 850 m, this fix corrects the altitude the car sends to your phone.
+- **CarPlay and Bluetooth stop working after the infotainment restarts.** CarPlay may appear for a few seconds and then disappear until you switch the car off and wait. This fix keeps both working after a restart.
 
 ## Supported firmware
 
 Hold **MENU** to open the service menu and check the **Software** number.
 
-Both fixes support **MU1989**. Version **1.1.0** adds support for **MU1940**, **MU1969**, and **MU1988**.
+The reboot and altitude fixes support **MU1940**, **MU1969**, **MU1988** and **MU1989**. The reconnection fix supports **MU1988** and **MU1989** only.
 
 ## Choose one download
 
 | ZIP | Use it to… |
 |---|---|
-| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Install.zip)** | Apply both fixes where supported. |
-| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing either program. |
-| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original programs. |
+| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Install.zip)** | Apply all three fixes where supported. |
+| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing anything. |
+| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original files. |
 
-The installer checks each program separately. If it skips an unrecognized file, it can still apply the other fix.
+The installer checks each fix separately. If it skips one because of an unrecognized file, it can still apply the others.
 
 ## Prepare the USB drive
 
@@ -35,7 +36,7 @@ USB
 └── fix_hw_partnumber.sh
 ```
 
-By default, Install applies each fix it supports. To check altitude, compare readings in the same iPhone app at the same spot before and after connecting to CarPlay. If the altitude is already correct, select only the reboot fix.
+By default, Install applies each fix it supports. To check altitude, compare readings in the same iPhone app at the same spot before and after connecting to CarPlay. If the altitude is already correct, leave out the altitude fix and install the others one at a time.
 
 <details>
 <summary>How to install or remove just one fix</summary>
@@ -46,8 +47,9 @@ After copying Install or Restore to the drive, open `MOI3-FIXES/action.txt` in a
 |---|---|---|
 | Reboots | `install simplenav` | `restore simplenav` |
 | Altitude | `install carplay` | `restore carplay` |
+| Reconnection | `install reconnect` | `restore reconnect` |
 
-The other program stays unchanged and its result reads `NOT SELECTED`.
+The other fixes stay unchanged and their results read `NOT SELECTED`.
 
 </details>
 
@@ -64,14 +66,15 @@ Eject the drive safely.
 
 ## Check the result
 
-The update screen does not show the outcome of each fix. After the restart, use your computer to open **`MOI3-FIXES/result.txt`** on the drive. Check both lines separately. `simplenav` is the reboot fix and `carplay` is the altitude fix.
+The update screen does not show the outcome of each fix. After the restart, use your computer to open **`MOI3-FIXES/result.txt`** on the drive. Check all three lines separately. `simplenav` is the reboot fix, `carplay` is the altitude fix and `reconnect` is the reconnection fix.
 
 | Result | Meaning |
 |---|---|
 | `INSTALLED` or `UNCHANGED fixed` | The fix is in place. |
-| `RESTORED` or `UNCHANGED factory` | The original program is in place. |
+| `RESTORED` or `UNCHANGED factory` | The original file is in place. |
 | `READ factory` / `READ fixed` | The fix is available / already installed. |
-| `SKIPPED` | The file was missing or unrecognized. Nothing changed for that file. |
+| `READ partial` | The reconnection fix is incomplete or from another version. Run Install or Restore. |
+| `SKIPPED` | A file was missing or unrecognized. Nothing changed for that fix. |
 
 Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any factory backups.
 
@@ -87,7 +90,7 @@ Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any
 
 ## Undo the fixes
 
-Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.1.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
+Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
 
 Look for `RESTORED` or `UNCHANGED factory` in `result.txt` for each fix you installed. For example, if installation skipped the altitude fix, `simplenav: RESTORED` and `carplay: SKIPPED` are expected. If Restore skips a previously installed fix, its removal is unconfirmed.
 
@@ -104,10 +107,27 @@ The [installer](src/installer.py) checks the full SHA-256 of each executable ind
 
 The test vehicle used the `MQB37_SE_HIGH_EU` head unit with HMI `H42.325.153_OIWLargeSEAT_EU`.
 
-- [simplenav](src/simplenav.py) guards an empty route list and records prevented crashes in `/data/simplenav-fix.count`.
-- [carplay](src/carplay.py) changes the altitude divisor from 100 to 1,000 in both the GNSS and dead reckoning paths that generate NMEA GGA sentences.
+### What was broken and how it is fixed
 
-The head unit runs Python 2.7. Before writing, the installer checks update mode, service inactivity, partition layout, file ownership, permissions and SMACK labels. It briefly starts copies of simplenav for a startup check. It never starts a second CarPlay process.
+**Reboots, [simplenav](src/simplenav.py).** When a route ends, the navigation service clears its route list, but the interface can still ask for that route. The service then reads the first entry of an empty list and crashes, and the system reboots. The patch checks for an empty list first. It records prevented crashes in `/data/simplenav-fix.count`.
+
+**Altitude, [carplay](src/carplay.py).** The altitude is stored in millimetres but converted as if it were in centimetres. The patch changes the divisor from 100 to 1,000 in both the GNSS and dead reckoning paths that generate NMEA GGA sentences.
+
+**Reconnection, [reconnect](src/reconnect.py).**
+
+1. At startup, a pulse of a few milliseconds appears on the emergency mute input before the sound processor is ready.
+2. The audio service queues a mute command and runs it after the input is already off. The channel `FCT_AMP_ECALL_MUTE` stays on, although the service itself wants it off.
+3. The interface takes this for an emergency call. CarPlay is closed and Bluetooth is turned off.
+
+A small [guard script](src/mute_guard.py) watches the channel for up to a minute after each start. If the mute is stuck and neither the input nor the emergency unit requests it, the guard asks the audio service to release it, normally once and at most three times. In the test car this took about 0.4 seconds, long before the interface reported a call. A real mute request is left alone. If one arrives at the same moment, the guard puts it back.
+
+The fix works around the queue error and does not change the factory audio service. The installer puts the guard in `/vw/lg-moi3-fixes/` and adds one marked block to the interface launcher `/vw/hmiroot.sh`. The block runs in the background, so the interface starts even if the guard fails. If the unit restarts right after a request on two starts in a row, the guard switches itself off. Check then reports `switched itself off`, and Install enables it again.
+
+The guard does not run in the update menu and does not need HMI+. You can install or remove HMI+ before or after it. The guard only works with the exact audio service files from MU1988 and MU1989, which contain the same code. A factory firmware update may remove it. The log is in `/run/mute-guard.log` until the next restart.
+
+### How the installer works
+
+The head unit runs Python 2.7. Before patching a program, the installer checks update mode, service inactivity, partition layout, file ownership, permissions and SMACK labels. It briefly starts copies of simplenav for a startup check. It never starts a second CarPlay process.
 
 Each write is verified by reading the file back and checking its SHA-256. If a write fails, the installer attempts to undo that operation. It stops further writes if it cannot verify recovery or confirm the shared partition is read-only again. Both services use `FailureAction=reboot-immediate`.
 
@@ -135,7 +155,7 @@ Tests use synthetic images by default. Set `MOI3_STOCK` to a local `smartlink` d
 
 ### SHA-256 before and after patching
 
-Restore returns each file to the factory hash in its own pair.
+Restore returns each file to the factory hash in its own pair. The reconnection fix removes its block and folder instead, leaving the rest of the launcher as it is.
 
 #### `/lge/app_rw/smartlink/simplenav/simplenav`
 

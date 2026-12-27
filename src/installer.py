@@ -12,6 +12,7 @@ import sys
 import time
 
 import carplay
+import reconnect
 import simplenav
 
 MOUNT = '/lge/app_rw'
@@ -21,6 +22,7 @@ USER = 'sint_sec_simplenav'
 SOCKET = '/tmp/Simple_Socket'
 # Each executable has its own set of verified factory/fixed pairs.
 PATCHES = (('simplenav', simplenav), ('carplay', carplay))
+TARGETS = tuple(name for name, _ in PATCHES) + ('reconnect',)
 
 
 class Stop(Exception):
@@ -28,7 +30,7 @@ class Stop(Exception):
 
 
 class Unsafe(Stop):
-    """Stop the whole run if the last write or the shared partition is unsafe."""
+    """Stop the whole run if the last write or its partition is unsafe."""
 
 
 def require(ok, message):
@@ -83,13 +85,14 @@ def command(args, timeout=12):
     return out
 
 
-def mount_state(target=None):
+def mount_state(target=None, part=None):
+    mount, device = part or (MOUNT, DEVICE)
     rows = [line.split() for line in read('/proc/mounts').decode('utf-8', 'replace').splitlines()]
-    found = [r for r in rows if r[1] == MOUNT]
-    require(len(found) == 1 and found[0][0] == DEVICE and found[0][2] == 'ext4',
-            'Unexpected program partition')
+    found = [r for r in rows if r[1] == mount]
+    require(len(found) == 1 and found[0][0] == device and found[0][2] == 'ext4',
+            'Unexpected partition at ' + mount)
     if target:
-        require(not any(r[1].startswith(MOUNT + '/') and
+        require(not any(r[1].startswith(mount + '/') and
                         (r[1] == target or target.startswith(r[1] + '/')) for r in rows),
                 'Mount over target or parent directory')
     mode = found[0][3].split(',')[0]
@@ -97,17 +100,18 @@ def mount_state(target=None):
     return mode
 
 
-def remount(mode):
+def remount(mode, part=None):
+    mount, device = part or (MOUNT, DEVICE)
     options = {'rw': 'rw,noatime,lazytime,data=ordered,barrier=1,remount',
                'ro': 'ro,noatime,lazytime,noload,barrier=1,remount'}
     for opts in (options[mode], 'remount,' + mode):
-        if mount_state() == mode:
+        if mount_state(None, part) == mode:
             return
         try:
-            command(['mount', '-o', opts, DEVICE, MOUNT], 20)
+            command(['mount', '-o', opts, device, mount], 20)
         except (Stop, OSError) as exc:
             log(str(exc))
-    require(mount_state() == mode, 'Cannot confirm partition mode ' + mode)
+    require(mount_state(None, part) == mode, 'Cannot confirm partition mode ' + mode)
 
 
 def identity(s):
@@ -330,17 +334,19 @@ def main(folder):
     require(len(args) in (1, 2) and args[0] in ('read', 'install', 'restore'),
             'Expected read, install or restore and an optional target')
     target = args[1] if len(args) == 2 else 'all'
-    require(target in ('all', 'simplenav', 'carplay'), 'Unknown target')
+    require(target in ('all',) + TARGETS, 'Unknown target')
     results = ['action=' + ' '.join(args)]
     failed, unsafe = False, False
-    for name, patch in PATCHES:
+    jobs = [(name, lambda n=name, p=patch: process(folder, n, p, args[0])) for name, patch in PATCHES]
+    jobs.append(('reconnect', lambda: reconnect.process(sys.modules[__name__], folder, args[0])))
+    for name, job in jobs:
         if unsafe:
             result = 'NOT RUN unsafe state'
         elif target not in ('all', name):
             result = 'NOT SELECTED'
         else:
             try:
-                result = process(folder, name, patch, args[0])
+                result = job()
             except Unsafe as error:
                 result = 'DANGER do not resume: %s' % error
                 unsafe = failed = True

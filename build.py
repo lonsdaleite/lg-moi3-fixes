@@ -5,6 +5,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
+TARGETS = ('all', 'simplenav', 'carplay', 'reconnect')
+MODULES = ('installer', 'simplenav', 'carplay', 'reconnect', 'mute_guard')
 
 
 def sha(data):
@@ -12,7 +14,7 @@ def sha(data):
 
 
 def assemble(archive, action, target='all'):
-    if action not in ('install', 'restore', 'read') or target not in ('all', 'simplenav', 'carplay'):
+    if action not in ('install', 'restore', 'read') or target not in TARGETS:
         raise ValueError('Invalid action or target')
     files = {}
     with ZipFile(archive) as z:
@@ -27,7 +29,7 @@ def assemble(archive, action, target='all'):
     if 'Meta/main.mnf' not in files or not any(n.startswith('Data/') for n in files):
         raise ValueError('Incomplete carrier')
     entry = (ROOT / 'src/fix_hw_partnumber.sh').read_bytes()
-    for module in ('installer', 'simplenav', 'carplay'):
+    for module in MODULES:
         data = (ROOT / 'src' / (module + '.py')).read_bytes()
         token = ('@%s@' % module.upper()).encode('ascii')
         if b'\r' in entry + data or entry.count(token) != 1:
@@ -64,7 +66,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('action', choices=['read', 'install', 'restore'])
-    parser.add_argument('--target', choices=['all', 'simplenav', 'carplay'], default='all')
+    parser.add_argument('--target', choices=TARGETS, default='all')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     folder = args.action if args.target == 'all' else args.action + '-' + args.target
