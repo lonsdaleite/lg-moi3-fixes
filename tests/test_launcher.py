@@ -11,19 +11,23 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 import installer as app
+import launcher
+import menu
 import reconnect
 
 STOCK = b'#!/bin/sh\n\nexport XDG_RUNTIME_DIR=/run/platform/weston\n/vw/hmi/runHMI.sh 2>&1\n'
 PLUS = b'# BEGIN HMI+ USB BOOT\n/bin/sh /vw/hmiplus/boot.sh select || true\n# END HMI+ USB BOOT\n'
 GUARD = (ROOT / 'src/mute_guard.py').read_bytes()
+MENU = (ROOT / 'src/menu_priority.py').read_bytes()
+BLOCK = reconnect.SCRIPT.block
 
 
 def with_plus(hook):
     """HMI+ always inserts its block directly after the first line."""
-    return hook.replace(reconnect.SHEBANG, reconnect.SHEBANG + PLUS, 1)
+    return hook.replace(launcher.SHEBANG, launcher.SHEBANG + PLUS, 1)
 
 
-class Reconnect(unittest.TestCase):
+class Launcher(unittest.TestCase):
     def stub(self, obj, attr, value):
         p = patch.object(obj, attr, value)
         p.start()
@@ -42,15 +46,16 @@ class Reconnect(unittest.TestCase):
         self.service = base / 'audiomgnt'
         self.service.write_bytes(b'known service')
         (self.usb / 'mute_guard.py').write_bytes(GUARD)
+        (self.usb / 'menu_priority.py').write_bytes(MENU)
         (self.usb / 'action.txt').write_text('install reconnect\n')
         self.put(STOCK)
         for attr, value in (('PART', (str(self.vw), 'dev')), ('HOOK', str(self.hook)), ('HOME', str(self.home)),
-                            ('BUILDS', ({str(self.service): app.sha(b'first build')}, {str(self.service): app.sha(b'known service')})),
                             ('STOCK_HOOK', app.sha(STOCK))):
-            self.stub(reconnect, attr, value)
+            self.stub(launcher, attr, value)
+        self.stub(reconnect, 'BUILDS', ({str(self.service): app.sha(b'first build')}, {str(self.service): app.sha(b'known service')}))
         self.unfinished = base / 'unfinished'
         self.stub(reconnect.mute_guard, 'UNFINISHED', str(self.unfinished))
-        self.mode, self.mounts, self.labels = 'ro', [], {str(self.hook): reconnect.LABEL}
+        self.mode, self.mounts, self.labels = 'ro', [], {str(self.hook): launcher.LABEL}
         self.active = {'system-update.target': 'active', 'vw-hmi.service': 'inactive'}
         self.stub(app, 'log', lambda *_: None)
         self.stub(app, 'mount_state', lambda *_: self.mode)
@@ -62,7 +67,7 @@ class Reconnect(unittest.TestCase):
             fields = list(real(path, *args, **kwargs))
             fields[4:6] = [0, 0]
             return os.stat_result(fields)
-        self.stub(reconnect.os, 'lstat', as_root)
+        self.stub(launcher.os, 'lstat', as_root)
 
     def command(self, args, *unused):
         if args[0] == 'mount':
@@ -73,7 +78,7 @@ class Reconnect(unittest.TestCase):
         elif args[:2] == ['chsmack', '-a']:
             self.labels[args[3]] = args[2]
         elif args[0] == 'chsmack':
-            return '%s access="%s"' % (args[1], self.labels.get(args[1], reconnect.LABEL))
+            return '%s access="%s"' % (args[1], self.labels.get(args[1], launcher.LABEL))
         elif args[0] == 'sh':
             subprocess.run(args, check=True)
         elif args[0] == 'python2.7':
@@ -85,10 +90,11 @@ class Reconnect(unittest.TestCase):
         self.hook.write_bytes(data)
         self.hook.chmod(0o755)
 
-    def act(self, action):
-        (self.usb / 'action.txt').write_text(action + ' reconnect\n')
+    def act(self, action, name='reconnect'):
+        (self.usb / 'action.txt').write_text(action + ' ' + name + '\n')
         report, code = app.main(str(self.usb))
-        return report.splitlines()[-1][len('reconnect: '):], code
+        line, = [l for l in report.splitlines() if l.startswith(name + ': ')]
+        return line[len(name) + 2:], code
 
     def test_install_repeat_restore(self):
         for start in (STOCK, with_plus(STOCK)):
@@ -96,7 +102,7 @@ class Reconnect(unittest.TestCase):
             self.assertEqual(self.act('read'), ('READ factory', 0))
             self.assertEqual(self.act('install'), ('INSTALLED', 0))
             self.assertEqual((self.home / 'mute_guard.py').read_bytes(), GUARD)
-            self.assertEqual(self.hook.read_bytes().count(reconnect.BLOCK), 1)
+            self.assertEqual(self.hook.read_bytes().count(BLOCK), 1)
             self.assertEqual(self.hook.stat().st_mode & 0o777, 0o755)
             self.assertEqual(self.act('read'), ('READ fixed', 0))
             self.assertEqual(self.act('install'), ('UNCHANGED fixed', 0))
@@ -120,9 +126,52 @@ class Reconnect(unittest.TestCase):
         self.assertEqual(self.act('restore'), ('RESTORED', 0))
         self.assertEqual(self.hook.read_bytes(), with_plus(STOCK))
 
-    def test_hmi_plus_accepts_our_block(self):
+    def test_hmi_plus_accepts_our_blocks(self):
         # HMI+ stops if a launcher has another line like this.
-        self.assertIsNone(re.search(r'MOI3.*BOOT|HMI\+.*BOOT', reconnect.BLOCK.decode()))
+        for name, script in app.SCRIPTS:
+            self.assertIsNone(re.search(r'MOI3.*BOOT|HMI\+.*BOOT', script.block.decode()), name)
+
+    def test_scripts_are_independent(self):
+        files = {'reconnect': 'mute_guard.py', 'menu': 'menu_priority.py'}
+        for start in (STOCK, with_plus(STOCK)):
+            for first, second in (('reconnect', 'menu'), ('menu', 'reconnect')):
+                for removed in (first, second):
+                    kept, = {first, second} - {removed}
+                    self.put(start)
+                    self.assertEqual(self.act('install', first), ('INSTALLED', 0))
+                    alone = self.hook.read_bytes()
+                    self.assertEqual(self.act('read', second), ('READ factory', 0))
+                    self.assertEqual(self.act('install', second), ('INSTALLED', 0))
+                    self.assertEqual(self.act('read', first), ('READ fixed', 0))
+                    self.assertEqual(self.act('install', first), ('UNCHANGED fixed', 0))
+                    self.assertEqual(self.act('restore', removed), ('RESTORED', 0))
+                    self.assertEqual(self.act('read', removed), ('READ factory', 0))
+                    self.assertEqual(self.act('read', kept), ('READ fixed', 0))
+                    self.assertEqual([p.name for p in self.home.iterdir()], [files[kept]])
+                    if removed == second:
+                        self.assertEqual(self.hook.read_bytes(), alone)
+                    self.assertEqual(self.act('restore', kept), ('RESTORED', 0))
+                    self.assertEqual(self.hook.read_bytes(), start)
+                    self.assertFalse(self.home.exists())
+
+    def test_menu_does_not_need_a_known_audio_service(self):
+        self.service.write_bytes(b'another service')
+        self.assertEqual(self.act('install', 'menu'), ('INSTALLED', 0))
+        self.assertEqual((self.home / 'menu_priority.py').read_bytes(), MENU)
+
+    def test_upgrade_from_1_3_0(self):
+        # That release wrote exactly this block and had only the reconnection script.
+        self.home.mkdir()
+        (self.home / 'mute_guard.py').write_bytes(GUARD)
+        self.put(launcher.SHEBANG + b'''# BEGIN LG MOI3 FIXES RECONNECT
+( [ ! -f /vw/lg-moi3-fixes/mute_guard.py ] || /usr/bin/systemd-run --no-block \\
+ --unit=lg-moi3-mute-guard.service --property=Nice=3 --property=RuntimeMaxSec=90s \\
+ /usr/bin/python2.7 -E -s -B /vw/lg-moi3-fixes/mute_guard.py ) >/dev/null 2>&1 &
+# END LG MOI3 FIXES RECONNECT
+''' + STOCK[len(launcher.SHEBANG):])
+        self.assertEqual(self.act('install'), ('UNCHANGED fixed', 0))
+        self.assertEqual(self.act('install', 'menu'), ('INSTALLED', 0))
+        self.assertEqual(self.act('read'), ('READ fixed', 0))
 
     def test_unsupported(self):
         self.put(STOCK + b'# changed\n')
@@ -167,12 +216,12 @@ class Reconnect(unittest.TestCase):
         self.assertFalse(self.unfinished.exists())
 
     def test_refusals(self):
-        damaged = STOCK.replace(reconnect.SHEBANG, reconnect.SHEBANG + reconnect.BEGIN)
+        damaged = STOCK.replace(launcher.SHEBANG, launcher.SHEBANG + reconnect.SCRIPT.begin)
         for change in ('damaged', 'normal mode', 'hmi running', 'rw', 'label', 'foreign file'):
             self.put(STOCK)
             self.mode = 'ro'
             self.active = {'system-update.target': 'active', 'vw-hmi.service': 'inactive'}
-            self.labels[str(self.hook)] = reconnect.LABEL
+            self.labels[str(self.hook)] = launcher.LABEL
             if change == 'damaged':
                 self.put(damaged)
             elif change == 'normal mode':
@@ -212,7 +261,7 @@ class Reconnect(unittest.TestCase):
                     if len(count) == nth:
                         raise OSError('synthetic failure')
                     rename(a, b)
-                with patch.object(reconnect.os, 'rename', fail):
+                with patch.object(launcher.os, 'rename', fail):
                     result, code = self.act(action)
                 self.assertIn('launcher is unchanged', result)
                 self.assertEqual(code, 1)
@@ -232,7 +281,7 @@ class Reconnect(unittest.TestCase):
 
     def test_launcher_without_guard_file(self):
         script = self.vw / 'run.sh'
-        block = reconnect.BLOCK.replace(b'/vw/lg-moi3-fixes', str(self.home).encode())
+        block = BLOCK.replace(b'/vw/lg-moi3-fixes', str(self.home).encode())
         script.write_bytes(b'#!/bin/sh\nset -e\n' + block + b'wait\necho started\n')
         done = subprocess.run(['sh', str(script)], capture_output=True, check=True)
         self.assertEqual((done.stdout, done.stderr), (b'started\n', b''))

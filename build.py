@@ -5,8 +5,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
-TARGETS = ('all', 'simplenav', 'carplay', 'reconnect')
-MODULES = ('installer', 'simplenav', 'carplay', 'reconnect', 'mute_guard')
+TARGETS = ('all', 'simplenav', 'carplay', 'reconnect', 'menu')
+MODULES = ('installer', 'simplenav', 'carplay', 'launcher', 'reconnect', 'mute_guard', 'menu', 'menu_priority')
 
 
 def sha(data):

@@ -12,6 +12,8 @@ import sys
 import time
 
 import carplay
+import launcher
+import menu
 import reconnect
 import simplenav
 
@@ -22,7 +24,8 @@ USER = 'sint_sec_simplenav'
 SOCKET = '/tmp/Simple_Socket'
 # Each executable has its own set of verified factory/fixed pairs.
 PATCHES = (('simplenav', simplenav), ('carplay', carplay))
-TARGETS = tuple(name for name, _ in PATCHES) + ('reconnect',)
+SCRIPTS = (('reconnect', reconnect.SCRIPT), ('menu', menu.SCRIPT))
+TARGETS = tuple(name for name, _ in PATCHES + SCRIPTS)
 
 
 class Stop(Exception):
@@ -338,7 +341,7 @@ def main(folder):
     results = ['action=' + ' '.join(args)]
     failed, unsafe = False, False
     jobs = [(name, lambda n=name, p=patch: process(folder, n, p, args[0])) for name, patch in PATCHES]
-    jobs.append(('reconnect', lambda: reconnect.process(sys.modules[__name__], folder, args[0])))
+    jobs += [(name, lambda s=script: launcher.process(s, sys.modules[__name__], folder, args[0])) for name, script in SCRIPTS]
     for name, job in jobs:
         if unsafe:
             result = 'NOT RUN unsafe state'

@@ -2,25 +2,26 @@
 
 **English** · [Русский](README.ru.md)
 
-Three fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
+Four fixes for SEAT and CUPRA cars with **LG MOI3** infotainment.
 
 - **The map freezes, audio stops and the system reboots.** This can happen when a route ends or disappears. The fix prevents the navigation service from crashing when it looks for that route.
 - **Your iPhone shows the wrong altitude in CarPlay.** If the car shows 85 m but your navigation app shows 850 m, this fix corrects the altitude the car sends to your phone.
 - **CarPlay and Bluetooth stop working after the infotainment restarts.** CarPlay may appear for a few seconds and then disappear until you switch the car off and wait. This fix keeps both working after a restart.
+- **The menu stutters during the first minutes, for example when you leave CarPlay.** The menu waits for a processor behind services that are still starting. This fix lets it go first.
 
 ## Supported firmware
 
 Hold **MENU** to open the service menu and check the **Software** number.
 
-The reboot and altitude fixes support **MU1940**, **MU1969**, **MU1988** and **MU1989**. The reconnection fix supports **MU1988** and **MU1989** only.
+The reboot and altitude fixes support **MU1940**, **MU1969**, **MU1988** and **MU1989**. The reconnection fix supports **MU1988** and **MU1989** only. The menu fix has been tried on **MU1989** and needs the same interface launcher.
 
 ## Choose one download
 
 | ZIP | Use it to… |
 |---|---|
-| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Install.zip)** | Apply all three fixes where supported. |
-| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing anything. |
-| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original files. |
+| **[Install](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.4.0/LG-MOI3-Fixes-Install.zip)** | Apply all four fixes where supported. |
+| [Check](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.4.0/LG-MOI3-Fixes-Check.zip) | See which fixes your unit supports without changing anything. |
+| [Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.4.0/LG-MOI3-Fixes-Restore.zip) | Remove the fixes and restore the original files. |
 
 The installer checks each fix separately. If it skips one because of an unrecognized file, it can still apply the others.
 
@@ -48,6 +49,7 @@ After copying Install or Restore to the drive, open `MOI3-FIXES/action.txt` in a
 | Reboots | `install simplenav` | `restore simplenav` |
 | Altitude | `install carplay` | `restore carplay` |
 | Reconnection | `install reconnect` | `restore reconnect` |
+| Menu | `install menu` | `restore menu` |
 
 The other fixes stay unchanged and their results read `NOT SELECTED`.
 
@@ -66,14 +68,14 @@ Eject the drive safely.
 
 ## Check the result
 
-The update screen does not show the outcome of each fix. After the restart, use your computer to open **`MOI3-FIXES/result.txt`** on the drive. Check all three lines separately. `simplenav` is the reboot fix, `carplay` is the altitude fix and `reconnect` is the reconnection fix.
+The update screen does not show the outcome of each fix. After the restart, use your computer to open **`MOI3-FIXES/result.txt`** on the drive. Check every line separately. `simplenav` is the reboot fix, `carplay` is the altitude fix, `reconnect` is the reconnection fix and `menu` is the menu fix.
 
 | Result | Meaning |
 |---|---|
 | `INSTALLED` or `UNCHANGED fixed` | The fix is in place. |
 | `RESTORED` or `UNCHANGED factory` | The original file is in place. |
 | `READ factory` / `READ fixed` | The fix is available / already installed. |
-| `READ partial` | The reconnection fix is incomplete or from another version. Run Install or Restore. |
+| `READ partial` | The reconnection or menu fix is incomplete or from another version. Run Install or Restore. |
 | `SKIPPED` | A file was missing or unrecognized. Nothing changed for that fix. |
 
 Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any factory backups.
@@ -90,7 +92,7 @@ Keep a private copy of the `MOI3-FIXES` folder. It contains your results and any
 
 ## Undo the fixes
 
-Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.3.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
+Download **[Restore](https://github.com/lonsdaleite/lg-moi3-fixes/releases/download/v1.4.0/LG-MOI3-Fixes-Restore.zip)** and repeat the USB steps above with an empty drive. You do not need the original drive.
 
 Look for `RESTORED` or `UNCHANGED factory` in `result.txt` for each fix you installed. For example, if installation skipped the altitude fix, `simplenav: RESTORED` and `carplay: SKIPPED` are expected. If Restore skips a previously installed fix, its removal is unconfirmed.
 
@@ -121,9 +123,15 @@ The test vehicle used the `MQB37_SE_HIGH_EU` head unit with HMI `H42.325.153_OIW
 
 A small [guard script](src/mute_guard.py) watches the channel for up to a minute after each start. If the mute is stuck and neither the input nor the emergency unit requests it, the guard asks the audio service to release it, normally once and at most three times. In the test car this took about 0.4 seconds, long before the interface reported a call. A real mute request is left alone. If one arrives at the same moment, the guard puts it back.
 
-The fix works around the queue error and does not change the factory audio service. The installer puts the guard in `/vw/lg-moi3-fixes/` and adds one marked block to the interface launcher `/vw/hmiroot.sh`. The block runs in the background, so the interface starts even if the guard fails. If the unit restarts right after a request on two starts in a row, the guard switches itself off. Check then reports `switched itself off`, and Install enables it again.
+The fix works around the queue error and does not change the factory audio service. The [installer](src/launcher.py) puts the guard in `/vw/lg-moi3-fixes/` and adds one marked block to the interface launcher `/vw/hmiroot.sh`. The block runs in the background, so the interface starts even if the guard fails. If the unit restarts right after a request on two starts in a row, the guard switches itself off. Check then reports `switched itself off`, and Install enables it again.
 
 The guard does not run in the update menu and does not need HMI+. You can install or remove HMI+ before or after it. The guard only works with the exact audio service files from MU1988 and MU1989, which contain the same code. A factory firmware update may remove it. The log is in `/run/mute-guard.log` until the next restart.
+
+**Menu, [menu](src/menu.py).** All drawing and touches go through one thread, `UI-Thread`. Voice control, navigation and other services start for more than a minute and use the same processors. On the test car the menu waited for a processor for 0.35 to 0.7 seconds each time CarPlay was closed 45 to 65 seconds after a start, although it already had a high ordinary priority.
+
+A [small script](src/menu_priority.py) gives this thread real time priority 1 once after each start of the interface. With it the wait fell to 1 or 2 milliseconds. The screen compositor has priority 2 and stays ahead. Threads that the menu starts do not inherit the priority. The work of the menu itself, about a second per opened screen, does not get shorter.
+
+The script is installed next to the guard with its own block in the launcher. Either fix works without the other and without HMI+. Packages before 1.4.0 do not know the menu block and refuse to change the launcher while it is there. The log is in `/run/menu-priority.log` until the next restart.
 
 ### How the installer works
 
@@ -155,7 +163,7 @@ Tests use synthetic images by default. Set `MOI3_STOCK` to a local `smartlink` d
 
 ### SHA-256 before and after patching
 
-Restore returns each file to the factory hash in its own pair. The reconnection fix removes its block and folder instead, leaving the rest of the launcher as it is.
+Restore returns each file to the factory hash in its own pair. The reconnection and menu fixes remove their blocks and files instead, leaving the rest of the launcher as it is.
 
 #### `/lge/app_rw/smartlink/simplenav/simplenav`
 
